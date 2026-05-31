@@ -9,68 +9,63 @@
 
 <body>
 
-    <h1>Isothermal Process Simulator (T = 500 K)</h1>
+<h1>Isothermal Process Simulator (T = 500 K)</h1>
 
-    <div class="container">
+<div class="container">
 
-        <!-- ================= LEFT PANEL ================= -->
-        <div class="leftPanel">
+    <!-- ================= LEFT PANEL ================= -->
+    <div class="leftPanel">
 
-            <!-- CYLINDER + ARROWS -->
-            <div class="cylinderWrapper">
+        <!-- CYLINDER SIMULATION -->
+        <div id="cylinder">
 
-                <!-- Heat Arrow -->
-                <div id="heatArrow" class="energyArrow heatArrow">
-                    ➜ Q
-                </div>
+            <div id="gas"></div>
 
-                <!-- Work Arrow -->
-                <div id="workArrow" class="energyArrow workArrow">
-                    W ↑
-                </div>
+            <div id="piston"></div>
 
-                <!-- Cylinder -->
-                <div id="cylinder">
+        </div>
 
-                    <div id="gas"></div>
+        <!-- CONTROLS -->
+        <div class="controls">
 
-                    <div id="piston"></div>
+            <label>
+                Volume:
+                <span id="volumeValue">5.0</span> L
+            </label>
 
-                </div>
+            <input
+                type="range"
+                id="volumeSlider"
+                min="2"
+                max="10"
+                step="0.1"
+                value="5"
+            >
 
-            </div>
+            <p>Pressure: <span id="pressure">0</span> atm</p>
 
-            <!-- CONTROLS -->
-            <div class="controls">
+            <p>Temperature: <span id="temperature">500</span> K</p>
 
-                <label>
-                    Volume: <span id="volumeValue">5.0</span> L
-                </label>
-
-                <input type="range" id="volumeSlider"
-                    min="2" max="10" step="0.1" value="5">
-
-                <p>Pressure: <span id="pressure">0</span> atm</p>
-
-                <p>Temperature: <span id="temperature">500</span> K</p>
-
-                <hr>
-
-                <p><b>PV = constant</b></p>
-            </div>
-
-        <!-- ================= RIGHT PANEL ================= -->
-        <div class="rightPanel">
-
-            <div class="graphContainer">
-                <canvas id="pvGraph"></canvas>
-            </div>
+            <p class="equation">
+                PV = constant (Isothermal Process)
+            </p>
 
         </div>
 
     </div>
 
-    <script src="script.js"></script>
+    <!-- ================= RIGHT PANEL ================= -->
+    <div class="rightPanel">
+
+        <div class="graphContainer">
+            <canvas id="pvGraph"></canvas>
+        </div>
+
+    </div>
+
+</div>
+
+<script src="script.js"></script>
 
 </body>
 </html>

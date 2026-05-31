@@ -1,10 +1,11 @@
-let previousVolume = 5;
 let isDragging = false;
-
 const cylinder = document.getElementById("cylinder");
 
 const canvas = document.getElementById("pvGraph");
 const ctx = canvas.getContext("2d");
+
+const graphContainer =
+    document.querySelector(".graphContainer");
 
 const slider = document.getElementById("volumeSlider");
 
@@ -15,41 +16,39 @@ const pressureText = document.getElementById("pressure");
 const temperatureText = document.getElementById("temperature");
 const volumeText = document.getElementById("volumeValue");
 
-const heatArrow = document.getElementById("heatArrow");
-const workArrow = document.getElementById("workArrow");
+function setVolumeFromPointer(clientY){
 
-/* =========================
-   CONSTANTS
-========================= */
+    const rect =
+        cylinder.getBoundingClientRect();
 
-const K300 = 21;
-const K500 = 35;
+    let y =
+        clientY - rect.top;
 
-const Tconstant = 500;
+    y = Math.max(
+        50,
+        Math.min(
+            250,
+            y
+        )
+    );
 
-/* =========================
-   UTILITY
-========================= */
+    const pistonY = y;
 
-function map(value, a, b, c, d) {
-    return c + (value - a) * (d - c) / (b - a);
-}
+    let V = map(
+        pistonY,
+        250,
+        50,
+        2,
+        10
+    );
 
-/* =========================
-   DRAG CONTROL (FIXED)
-========================= */
-
-function setVolumeFromPointer(clientY) {
-
-    const rect = cylinder.getBoundingClientRect();
-
-    let y = clientY - rect.top;
-
-    const height = rect.height;
-
-    let V = map(y, height, 0, 2, 10);
-
-    V = Math.max(2, Math.min(10, V));
+    V = Math.max(
+        2,
+        Math.min(
+            10,
+            V
+        )
+    );
 
     slider.value = V;
 
@@ -62,11 +61,13 @@ cylinder.addEventListener("mousedown", (e) => {
 });
 
 window.addEventListener("mousemove", (e) => {
-    if (!isDragging) return;
+    if(!isDragging) return;
     setVolumeFromPointer(e.clientY);
 });
 
-window.addEventListener("mouseup", () => isDragging = false);
+window.addEventListener("mouseup", () => {
+    isDragging = false;
+});
 
 cylinder.addEventListener("touchstart", (e) => {
     isDragging = true;
@@ -74,184 +75,501 @@ cylinder.addEventListener("touchstart", (e) => {
 }, { passive: false });
 
 window.addEventListener("touchmove", (e) => {
-    if (!isDragging) return;
+    if(!isDragging) return;
     setVolumeFromPointer(e.touches[0].clientY);
-    e.preventDefault();
+    e.preventDefault(); // stops page scrolling
 }, { passive: false });
 
-window.addEventListener("touchend", () => isDragging = false);
+window.addEventListener("touchend", () => {
+    isDragging = false;
+});
 
-/* =========================
-   RESPONSIVE CANVAS
-========================= */
+/*
+========================================
+Initial State
+========================================
+*/
 
-const graphContainer = document.querySelector(".graphContainer");
+const V0 = 5;
 
-function resizeCanvas() {
-    const w = graphContainer.clientWidth;
-    canvas.width = w;
-    canvas.height = w * 0.7;
-    drawGraph(parseFloat(slider.value));
+/*
+Reference isotherms
+
+PV = constant
+
+200 K line
+500 K line
+*/
+
+const K200 = 14;
+const K500 = 35;
+
+const Tconstant = 500;
+
+/*
+Active process follows 500 K isotherm
+*/
+
+const Kisothermal = K500;
+
+/*
+========================================
+Utilities
+========================================
+*/
+
+function map(value, a, b, c, d) {
+    return c + (value - a) * (d - c) / (b - a);
 }
 
-window.addEventListener("resize", resizeCanvas);
-window.addEventListener("orientationchange", resizeCanvas);
+/*
+========================================
+Graph
+========================================
+*/
 
-/* =========================
-   GRAPH
-========================= */
+function resizeCanvas(){
+
+    const width =
+        graphContainer.clientWidth;
+
+    canvas.width = width;
+
+    canvas.height =
+        width * 0.71;
+
+    updateSimulation();
+}
 
 function drawGraph(volume) {
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
 
-    const left = canvas.width * 0.1;
-    const right = canvas.width * 0.95;
-    const top = canvas.height * 0.1;
-    const bottom = canvas.height * 0.85;
+    const left =
+        canvas.width * 0.10;
 
-    const width = right - left;
+    const right =
+        canvas.width * 0.95;
 
-    /* axes */
+    const top =
+        canvas.height * 0.10;
+
+    const bottom =
+        canvas.height * 0.86;
+
+    const width =
+        right - left;
+
+    /*
+    Axes
+    */
+
     ctx.beginPath();
-    ctx.moveTo(left, top);
+
+    ctx.moveTo(left, 50);
     ctx.lineTo(left, bottom);
-    ctx.lineTo(right, bottom);
+    ctx.lineTo(left + width, bottom);
+
     ctx.strokeStyle = "black";
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    /* labels */
     ctx.fillStyle = "black";
     ctx.font = "16px Arial";
-    ctx.fillText("Pressure", 10, 20);
-    ctx.fillText("Volume", canvas.width - 70, canvas.height - 10);
 
-    /* 300K */
+    ctx.fillText(
+        "Pressure",
+        canvas.width * 0.02,
+        canvas.height * 0.08
+    );
+    ctx.fillText(
+        "Volume",
+        canvas.width * 0.88,
+        canvas.height * 0.94
+    );
+
+    /*
+    ========================================
+    200 K Isotherm (blue dashed)
+    ========================================
+    */
+
     ctx.beginPath();
-    ctx.setLineDash([6, 6]);
+    ctx.setLineDash([8, 6]);
 
     for (let V = 2; V <= 10; V += 0.05) {
-        const P = K300 / V;
-        const x = map(V, 2, 10, left, right);
-        const y = map(P, 1, 18, bottom, top);
 
-        if (V === 2) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+        const P = K200 / V;
+
+        const x = map(
+            V,
+            2,
+            10,
+            left,
+            left + width
+        );
+
+        const y = map(
+            P,
+            1,
+            18,
+            bottom,
+            top
+        );
+
+        if (V === 2)
+            ctx.moveTo(x, y);
+        else
+            ctx.lineTo(x, y);
     }
 
     ctx.strokeStyle = "blue";
+    ctx.lineWidth = 2;
     ctx.stroke();
+
     ctx.setLineDash([]);
 
-    /* 500K */
+    /*
+    ========================================
+    500 K Isotherm (active process)
+    ========================================
+    */
+
     ctx.beginPath();
 
     for (let V = 2; V <= 10; V += 0.05) {
-        const P = K500 / V;
-        const x = map(V, 2, 10, left, right);
-        const y = map(P, 1, 18, bottom, top);
 
-        if (V === 2) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+        const P = K500 / V;
+
+        const x = map(
+            V,
+            2,
+            10,
+            left,
+            left + width
+        );
+
+        const y = map(
+            P,
+            1,
+            18,
+            bottom,
+            top
+        );
+
+        if (V === 2)
+            ctx.moveTo(x, y);
+        else
+            ctx.lineTo(x, y);
     }
 
     ctx.strokeStyle = "red";
+    ctx.lineWidth = 3;
     ctx.stroke();
 
-    /* state point */
-    const P = K500 / volume;
+    /*
+    ========================================
+    Moving State Point
+    ========================================
+    */
 
-    const x = map(volume, 2, 10, left, right);
-    const y = map(P, 1, 18, bottom, top);
+    const Pcurrent =
+        Kisothermal / volume;
+
+    const xDot = map(
+        volume,
+        2,
+        10,
+        left,
+        left + width
+    );
+
+    const yDot = map(
+        Pcurrent,
+        1,
+        18,
+        bottom,
+        top
+    );
 
     ctx.beginPath();
-    ctx.arc(x, y, 7, 0, Math.PI * 2);
+
+    ctx.arc(
+        xDot,
+        yDot,
+        8,
+        0,
+        Math.PI * 2
+    );
+
     ctx.fillStyle = "black";
     ctx.fill();
 
-    /* labels on curves */
-    drawLabel("300K", K300, "blue", 6);
-    drawLabel("500K", K500, "red", 4);
+    /*
+    ========================================
+    Rotated 500 K Label
+    ========================================
+    */
 
-    function drawLabel(text, K, color, Vpos) {
+    {
+        const Vlabel = 5.5;
 
-        const V = Vpos;
-        const P = K / V;
+        const P = K500 / Vlabel;
 
-        const x = map(V, 2, 10, left, right);
-        const y = map(P, 1, 18, bottom, top);
+        const x = map(
+            Vlabel,
+            2,
+            10,
+            left,
+            left + width
+        );
 
-        const dx = 0.1;
-        const slope = -K / (V * V);
+        const y = map(
+            P,
+            1,
+            18,
+            bottom,
+            top
+        );
 
-        const x2 = map(V + dx, 2, 10, left, right);
-        const y2 = map(P + slope * dx, 1, 18, bottom, top);
+        const dPdV =
+            -K500 /
+            (Vlabel * Vlabel);
 
-        const angle = Math.atan2(y2 - y, x2 - x);
+        const x2 = map(
+            Vlabel + 0.1,
+            2,
+            10,
+            left,
+            left + width
+        );
+
+        const y2 = map(
+            P + dPdV * 0.1,
+            1,
+            18,
+            bottom,
+            top
+        );
+
+        const angle =
+            Math.atan2(
+                y2 - y,
+                x2 - x
+            );
 
         ctx.save();
+
         ctx.translate(x, y);
+
         ctx.rotate(angle);
 
-        ctx.fillStyle = color;
-        ctx.font = "16px Arial";
-        ctx.fillText(text, 10, -5);
+        ctx.fillStyle = "red";
+        ctx.font = "18px Arial";
+
+        ctx.fillText(
+            "500 K",
+            10,
+            -5
+        );
+
+        ctx.restore();
+    }
+
+    /*
+    ========================================
+    Rotated 200 K Label
+    ========================================
+    */
+
+    {
+        const Vlabel = 7.5;
+
+        const P = K200 / Vlabel;
+
+        const x = map(
+            Vlabel,
+            2,
+            10,
+            left,
+            left + width
+        );
+
+        const y = map(
+            P,
+            1,
+            18,
+            bottom,
+            top
+        );
+
+        const dPdV =
+            -K200 /
+            (Vlabel * Vlabel);
+
+        const x2 = map(
+            Vlabel + 0.1,
+            2,
+            10,
+            left,
+            left + width
+        );
+
+        const y2 = map(
+            P + dPdV * 0.1,
+            1,
+            18,
+            bottom,
+            top
+        );
+
+        const angle =
+            Math.atan2(
+                y2 - y,
+                x2 - x
+            );
+
+        ctx.save();
+
+        ctx.translate(x, y);
+
+        ctx.rotate(angle);
+
+        ctx.fillStyle = "blue";
+        ctx.font = "18px Arial";
+
+        ctx.fillText(
+            "200 K",
+            10,
+            -5
+        );
 
         ctx.restore();
     }
 }
 
-/* =========================
-   SIMULATION CORE
-========================= */
+/*
+========================================
+Simulation Update
+========================================
+*/
 
 function updateSimulation() {
 
-    const V = parseFloat(slider.value);
+    const V =
+        parseFloat(
+            slider.value
+        );
 
-    const P = K500 / V;
+    const P =
+        Kisothermal / V;
 
-    volumeText.textContent = V.toFixed(1);
-    pressureText.textContent = P.toFixed(2);
-    temperatureText.textContent = Tconstant;
+    const T =
+        Tconstant;
+
+    volumeText.textContent =
+        V.toFixed(1);
+
+    pressureText.textContent =
+        P.toFixed(2);
+
+    temperatureText.textContent =
+        T;
 
     drawGraph(V);
 
-    /* piston movement */
-    const h = cylinder.clientHeight;
-    const pistonH = piston.clientHeight;
+    /*
+    Piston motion
+    */
 
-    const minGas = 25;
-    const maxY = h - pistonH - minGas;
+    const cylinderHeight =
+        cylinder.getBoundingClientRect().height;
 
-    const y = map(V, 2, 10, maxY, 0);
-    const safeY = Math.max(0, Math.min(maxY, y));
+    const pistonHeight =
+        piston.getBoundingClientRect().height;
 
-    piston.style.transform = `translateY(${safeY}px)`;
+/*
+Minimum visible gas (prevents disappearing)
+*/
+    const minGasHeight = 25;
 
-    gas.style.height = Math.max(minGas, h - safeY) + "px";
+/*
+Available movement space for piston
+*/
+    const maxPistonY = cylinderHeight - pistonHeight - minGasHeight;
 
-    /* work arrow follows piston */
-    workArrow.style.top = (safeY - 40) + "px";
+/*
+Map volume → piston position
+(volume small = compressed = piston low)
+*/
+    const pistonY = map(
+        V,
+        2,
+        10,
+        maxPistonY,
+        0
+    );
 
-    /* arrow direction */
-    if (V > previousVolume) {
-        heatArrow.innerHTML = "➜ Q";
-        workArrow.innerHTML = "W ↑";
-    } else if (V < previousVolume) {
-        heatArrow.innerHTML = "Q ⬅";
-        workArrow.innerHTML = "W ↓";
-    }
+/*
+Clamp piston position
+*/
+    const safePistonY = Math.max(
+        0,
+        Math.min(maxPistonY, pistonY)
+    );
 
-    previousVolume = V;
+/*
+Apply smooth motion
+*/
+    piston.style.transform =
+        `translateY(${safePistonY}px)`;
+
+/*
+Gas always keeps minimum visible height
+*/
+    const gasHeight =
+        cylinderHeight -
+        safePistonY -
+        pistonHeight;
+
+/*
+Clamp gas height so it NEVER disappears
+*/
+    gas.style.height =
+        Math.max(minGasHeight, gasHeight) + "px";
+
+    /*
+    Constant red gas
+    */
+
+    gas.style.background =
+        "rgb(255,0,0)";
 }
 
-/* =========================
-   START
-========================= */
+/*
+========================================
+Start
+========================================
+*/
 
-slider.addEventListener("input", updateSimulation);
+slider.addEventListener(
+    "input",
+    updateSimulation
+);
+
+window.addEventListener(
+    "resize",
+    resizeCanvas
+);
+
+window.addEventListener(
+    "orientationchange",
+    resizeCanvas
+);
 
 resizeCanvas();
-updateSimulation();
